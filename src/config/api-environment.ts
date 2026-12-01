@@ -3,7 +3,7 @@
  * Dashboard visitors cannot switch a running production deployment to a
  * different backend with a stored browser preference.
  */
-const DEFAULT_API_URL = 'https://prod.octoserv-comp.com';
+const DEFAULT_API_URL = 'https://api.alemlaq.tech';
 
 const normalizeBaseUrl = (value: string | undefined): string | null => {
   if (!value?.trim()) return null;
