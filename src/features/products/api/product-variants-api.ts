@@ -205,8 +205,8 @@ export const productVariantsApi = {
               price,
               originalBasePrice: price,
               basePrice: price,
-              baseCurrency: 'USD',
-              priceCurrency: 'USD',
+              baseCurrency: 'USD' as const,
+              priceCurrency: 'USD' as const,
               originalPrice: price,
               imagePath: payload.imageFile
                 ? URL.createObjectURL(payload.imageFile)
