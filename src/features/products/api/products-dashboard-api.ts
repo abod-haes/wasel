@@ -1,40 +1,34 @@
 import { env } from '@/env';
 import { productDetailApi as legacyProductDetailApi } from '@/features/products/api/product-detail-api';
 import { productsApi as legacyProductsApi } from '@/features/products/api/products-api';
-import { createProductSchema, updateProductSchema } from '@/features/products/schemas/product-form-schema';
+import { dashboardCreateProductSchema, dashboardUpdateProductSchema } from '@/features/products/schemas/product-form-schema';
 import type {
-  CreateProductInput,
+  DashboardProductInput,
+  DashboardProductUpdate,
+  ProductPricingInput,
+  ProductPriceRange,
+  ProductVariant,
   Product,
   ProductBrief,
-  ProductCurrency,
-  ProductPriceInfo,
   ProductVariantInput,
   ProductWeightUnit,
   ProductsFilter,
-  UpdateProductInput,
 } from '@/features/products/types/product-types';
 import { apiClient } from '@/services/api/client';
 import { toPaginatedData } from '@/services/api/pagination';
 import type { ApiPaginatedResult, PaginatedData, PaginationParams } from '@/types/api';
 
 interface ProductImageApiResponse { id?: string; Id?: string; imagePath?: string; ImagePath?: string; thumbnailPath?: string | null; ThumbnailPath?: string | null; isMain?: boolean; IsMain?: boolean; }
-interface ProductVariantApiResponse { id?: string; Id?: string; name?: string; Name?: string; imagePath?: string | null; ImagePath?: string | null; thumbnailPath?: string | null; ThumbnailPath?: string | null; sortOrder?: number; SortOrder?: number; isDefault?: boolean; IsDefault?: boolean; }
+type ProductVariantApiResponse = ProductVariant;
 interface ProductCategoryApiResponse { id?: string; Id?: string; name?: string; Name?: string; }
-interface ProductPriceInfoApiResponse {
-  basePrice?: number; BasePrice?: number; baseCurrency?: string; BaseCurrency?: string;
-  priceUsd?: number; PriceUsd?: number; priceSyp?: number; PriceSyp?: number; priceTry?: number; PriceTry?: number;
-  displayCurrency?: string; DisplayCurrency?: string; displayPrice?: number; DisplayPrice?: number;
-}
 interface ProductApiResponse {
   id?: string; Id?: string; name?: string; Name?: string; code?: string; Code?: string;
   brandId?: string; BrandId?: string; brand?: string; Brand?: string;
   marketUserId?: string; MarketUserId?: string; marketName?: string; MarketName?: string;
   type?: string; Type?: string; weight?: number; Weight?: number; weightUnit?: ProductWeightUnit; WeightUnit?: ProductWeightUnit;
-  description?: string; Description?: string; price?: number; Price?: number; basePrice?: number; BasePrice?: number;
-  originalPrice?: number; OriginalPrice?: number; originalBasePrice?: number; OriginalBasePrice?: number;
+  description?: string; Description?: string;
+  priceRange: ProductPriceRange; defaultVariantId: string;
   hasActiveOffer?: boolean; HasActiveOffer?: boolean;
-  baseCurrency?: string; BaseCurrency?: string; priceCurrency?: string; PriceCurrency?: string;
-  prices?: ProductPriceInfoApiResponse; Prices?: ProductPriceInfoApiResponse;
   thumbnailPath?: string | null; ThumbnailPath?: string | null;
   images?: ProductImageApiResponse[]; Images?: ProductImageApiResponse[];
   variants?: ProductVariantApiResponse[]; Variants?: ProductVariantApiResponse[]; categories?: ProductCategoryApiResponse[]; Categories?: ProductCategoryApiResponse[];
@@ -49,65 +43,16 @@ const normalizeOptionalText = (value?: unknown): string | undefined => {
   return normalized ? normalized : undefined;
 };
 
-const normalizeCurrency = (value?: string | null): ProductCurrency | undefined => {
-  const normalized = value?.toUpperCase();
-  return normalized === 'USD' || normalized === 'SYP' || normalized === 'TRY' ? normalized : undefined;
-};
-
-const mapPriceInfo = (
-  source: ProductPriceInfoApiResponse | undefined,
-  fallback: { basePrice: number; displayPrice: number; displayCurrency: ProductCurrency }
-): ProductPriceInfo | undefined => {
-  if (!source) return undefined;
-
-  const basePrice = source.basePrice ?? source.BasePrice ?? fallback.basePrice;
-  const displayCurrency = normalizeCurrency(source.displayCurrency ?? source.DisplayCurrency) ?? fallback.displayCurrency;
-  const displayPrice = source.displayPrice ?? source.DisplayPrice ?? fallback.displayPrice;
-
-  return {
-    basePrice,
-    baseCurrency: 'USD',
-    priceUsd: source.priceUsd ?? source.PriceUsd ?? basePrice,
-    priceSyp:
-      source.priceSyp ??
-      source.PriceSyp ??
-      (displayCurrency === 'SYP' ? displayPrice : 0),
-    priceTry:
-      source.priceTry ??
-      source.PriceTry ??
-      (displayCurrency === 'TRY' ? displayPrice : 0),
-    displayCurrency,
-    displayPrice,
-  };
-};
-
 const mapProduct = (product: ProductApiResponse): Product => {
   const images = product.images ?? product.Images ?? [];
   const variants = product.variants ?? product.Variants ?? [];
   const categories = product.categories ?? product.Categories ?? [];
-  const rawPrices = product.prices ?? product.Prices;
-  const responsePrice = product.price ?? product.Price;
-  const basePrice =
-    product.basePrice ??
-    product.BasePrice ??
-    rawPrices?.basePrice ??
-    rawPrices?.BasePrice ??
-    responsePrice ??
-    0;
-  const priceCurrency =
-    normalizeCurrency(product.priceCurrency ?? product.PriceCurrency) ??
-    normalizeCurrency(rawPrices?.displayCurrency ?? rawPrices?.DisplayCurrency) ??
-    'USD';
-  const displayPrice =
-    responsePrice ??
-    rawPrices?.displayPrice ??
-    rawPrices?.DisplayPrice ??
-    (priceCurrency === 'USD' ? basePrice : 0);
-  const prices = mapPriceInfo(rawPrices, {
-    basePrice,
-    displayPrice,
-    displayCurrency: priceCurrency,
-  });
+  const range = product.priceRange;
+  if (!range || !Number.isFinite(range.min) || !Number.isFinite(range.max) || range.min < 0 || range.max < range.min || !['USD', 'SYP', 'TRY'].includes(range.currency) ||
+      !product.defaultVariantId || !variants.some(v => v.id === product.defaultVariantId) ||
+      variants.some(v => !v.id || v.id === product.id || typeof v.originalBasePrice !== 'number' || !Number.isFinite(v.originalBasePrice) || typeof v.price !== 'number' || !Number.isFinite(v.price))) {
+    throw new Error('بيانات المنتج لا تطابق عقد تسعير النكهات الجديد.');
+  }
 
   return {
     id: product.id ?? product.Id ?? '', name: product.name ?? product.Name ?? '', code: product.code ?? product.Code ?? '',
@@ -118,20 +63,13 @@ const mapProduct = (product: ProductApiResponse): Product => {
     type: normalizeOptionalText(product.type ?? product.Type),
     weight: product.weight ?? product.Weight, weightUnit: product.weightUnit ?? product.WeightUnit,
     description: normalizeOptionalText(product.description ?? product.Description),
-    price: displayPrice,
-    basePrice,
-    baseCurrency: 'USD',
-    priceCurrency,
-    prices,
-    originalPrice: product.originalPrice ?? product.OriginalPrice,
-    originalBasePrice: product.originalBasePrice ?? product.OriginalBasePrice,
+    price: range.min, // compatibility for isolated legacy views only
+    priceRange: range,
+    defaultVariantId: product.defaultVariantId,
     hasActiveOffer: product.hasActiveOffer ?? product.HasActiveOffer ?? false,
     thumbnailPath: product.thumbnailPath ?? product.ThumbnailPath ?? null,
     images: images.map((image) => ({ id: image.id ?? image.Id ?? '', imagePath: image.imagePath ?? image.ImagePath ?? '', thumbnailPath: image.thumbnailPath ?? image.ThumbnailPath ?? null, isMain: image.isMain ?? image.IsMain ?? false })),
-    variants: variants.map((variant, index) => ({
-      id: variant.id ?? variant.Id ?? '', name: variant.name ?? variant.Name ?? '', imagePath: variant.imagePath ?? variant.ImagePath ?? null, thumbnailPath: variant.thumbnailPath ?? variant.ThumbnailPath ?? null,
-      sortOrder: variant.sortOrder ?? variant.SortOrder ?? index, isDefault: variant.isDefault ?? variant.IsDefault ?? false,
-    })).sort((first, second) => first.sortOrder - second.sortOrder),
+    variants: [...variants].sort((first, second) => first.sortOrder - second.sortOrder),
     categories: categories.map((category) => ({ id: category.id ?? category.Id ?? '', name: category.name ?? category.Name ?? '' })),
     isFavourite: product.isFavourite ?? product.IsFavourite ?? false,
     isInCart: product.isInCart ?? product.IsInCart ?? false,
@@ -144,18 +82,13 @@ const normalizeCategoryIds = (payload: { categoryId?: string; categoryIds?: stri
   return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
 };
 
-const normalizeVariants = (variants?: ProductVariantInput[]): ProductVariantInput[] => {
-  const normalized = (variants ?? []).map((variant, index) => ({ ...variant, name: variant.name.trim(), sortOrder: variant.sortOrder ?? index, isDefault: Boolean(variant.isDefault) })).filter((variant) => variant.name.length > 0);
-  if (normalized.length === 0) return [];
-  const defaultIndex = normalized.findIndex((variant) => variant.isDefault);
-  return normalized.map((variant, index) => ({ ...variant, isDefault: defaultIndex >= 0 ? index === defaultIndex : index === 0 }));
-};
-
-const appendVariantsToFormData = (formData: FormData, variants?: ProductVariantInput[]): void => {
+const appendVariantsToFormData = (formData: FormData, variants?: ProductVariantInput[], pricing?: ProductPricingInput): void => {
   if (variants == null) return;
   const variantImages: File[] = [];
-  const variantsJson = normalizeVariants(variants).map((variant, index) => {
-    const item: Record<string, unknown> = { name: variant.name, sortOrder: variant.sortOrder ?? index, isDefault: Boolean(variant.isDefault) };
+  const variantsJson = variants.map((variant, index) => {
+    const item: Record<string, unknown> = { name: variant.name.trim(), sortOrder: variant.sortOrder ?? index, ...(variant.isDefault ? { isDefault: true } : {}) };
+    if (pricing?.mode === 'perVariant') item.price = variant.price;
+    for (const key of ['code', 'barcode', 'weight', 'weightUnit'] as const) if (variant[key] != null) item[key] = variant[key];
     if (variant.id) item.id = variant.id;
     if (variant.imageFile) { item.imageIndex = variantImages.length; variantImages.push(variant.imageFile); }
     else if (variant.imageId) item.imageId = variant.imageId;
@@ -166,10 +99,16 @@ const appendVariantsToFormData = (formData: FormData, variants?: ProductVariantI
   variantImages.forEach((file) => formData.append('VariantImages', file));
 };
 
-const appendCreateFields = (formData: FormData, payload: CreateProductInput): void => {
+const appendPricing = (formData: FormData, pricing?: ProductPricingInput) => {
+  if (!pricing) return;
+  formData.append('PricingMode', pricing.mode);
+  if (pricing.mode === 'uniform') formData.append('UniformPrice', String(pricing.price));
+};
+
+const appendCreateFields = (formData: FormData, payload: DashboardProductInput & { marketUserId: string }): void => {
   formData.append('Name', payload.name.trim());
   formData.append('Code', payload.code.trim());
-  formData.append('Price', String(payload.price));
+  appendPricing(formData, payload.pricing);
   if (payload.brandId?.trim()) formData.append('BrandId', payload.brandId.trim());
   else if (payload.brand?.trim()) formData.append('Brand', payload.brand.trim());
   formData.append('MarketUserId', payload.marketUserId.trim());
@@ -179,7 +118,7 @@ const appendCreateFields = (formData: FormData, payload: CreateProductInput): vo
   if (payload.description != null) formData.append('Description', payload.description.trim());
   normalizeCategoryIds(payload).forEach((categoryId) => formData.append('CategoryIds', categoryId));
   if (payload.imageFile) formData.append('Image', payload.imageFile);
-  appendVariantsToFormData(formData, payload.variants);
+  appendVariantsToFormData(formData, payload.variants, payload.pricing);
 };
 
 export const productsDashboardApi = {
@@ -223,26 +162,26 @@ export const productsDashboardApi = {
     }));
   },
 
-  async createProduct(payload: CreateProductInput): Promise<void> {
-    const parsed = createProductSchema.parse(payload);
-    if (env.enableMockApi) { await legacyProductsApi.createProduct(parsed); return; }
+  async createProduct(payload: DashboardProductInput): Promise<void> {
+    const parsed = dashboardCreateProductSchema.parse(payload);
+    if (env.enableMockApi) throw new Error('اختبر عقد النكهات الجديد على API حقيقي؛ وضع المحاكاة القديم لا يدعم التسعير الجديد.');
     const formData = new FormData();
     appendCreateFields(formData, parsed);
     await apiClient.post('/api/Products', formData);
   },
 
-  async updateProduct(payload: UpdateProductInput): Promise<void> {
-    const parsed = updateProductSchema.parse(payload);
-    if (env.enableMockApi) { await legacyProductsApi.updateProduct(parsed); return; }
+  async updateProduct(payload: DashboardProductUpdate): Promise<void> {
+    const parsed = dashboardUpdateProductSchema.parse(payload);
+    if (env.enableMockApi) throw new Error('اختبر عقد النكهات الجديد على API حقيقي؛ وضع المحاكاة القديم لا يدعم التسعير الجديد.');
     const categoryIdsProvided = Object.prototype.hasOwnProperty.call(parsed, 'categoryIds');
     const normalizedCategoryIds = normalizeCategoryIds(parsed);
-    const shouldUseMultipart = Boolean(parsed.imageFile || parsed.variants != null);
+    const shouldUseMultipart = Boolean(parsed.imageFile || parsed.variants?.some(v => v.imageFile));
 
     if (shouldUseMultipart) {
       const formData = new FormData();
       if (parsed.name != null) formData.append('Name', parsed.name.trim());
       if (parsed.code != null) formData.append('Code', parsed.code.trim());
-      if (parsed.price != null) formData.append('Price', String(parsed.price));
+      appendPricing(formData, parsed.pricing);
       if (parsed.clearBrand) formData.append('ClearBrand', 'true');
       else if (parsed.brandId != null) formData.append('BrandId', parsed.brandId.trim());
       else if (parsed.brand != null) formData.append('Brand', parsed.brand.trim());
@@ -258,7 +197,7 @@ export const productsDashboardApi = {
       }
       if (parsed.clearVariants) formData.append('ClearVariants', 'true');
       if (parsed.imageFile) formData.append('Image', parsed.imageFile);
-      appendVariantsToFormData(formData, parsed.variants);
+      appendVariantsToFormData(formData, parsed.variants, parsed.pricing);
       await apiClient.put(`/api/Products/${parsed.id}/with-image`, formData);
       return;
     }
@@ -266,7 +205,8 @@ export const productsDashboardApi = {
     const body: Record<string, unknown> = {};
     if (parsed.name != null) body.name = parsed.name.trim();
     if (parsed.code != null) body.code = parsed.code.trim();
-    if (parsed.price != null) body.price = parsed.price;
+    if (parsed.pricing) body.pricing = parsed.pricing;
+    if (parsed.variants) body.variants = parsed.variants.map(({ imageFile: _imageFile, price, ...v }) => ({ ...v, ...(parsed.pricing?.mode === 'perVariant' ? { price } : {}) }));
     if (parsed.clearBrand) body.clearBrand = true;
     else if (parsed.brandId != null) body.brandId = parsed.brandId.trim();
     else if (parsed.brand != null) body.brand = parsed.brand.trim();

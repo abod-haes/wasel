@@ -45,6 +45,9 @@ export interface ProductPriceInfo {
   displayPrice: number;
 }
 
+export interface ProductPriceRange { min: number; max: number; currency: ProductCurrency; }
+export type ProductPricingInput = { mode: 'uniform'; price: number } | { mode: 'perVariant' };
+
 export interface Product {
   id: string;
   name: string;
@@ -57,7 +60,10 @@ export interface Product {
   weight?: number;
   weightUnit?: ProductWeightUnit;
   description?: string;
+  /** Legacy mock/view compatibility only; real wire responses use priceRange. */
   price: number;
+  priceRange?: ProductPriceRange;
+  defaultVariantId?: string;
   basePrice?: number;
   baseCurrency?: 'USD';
   priceCurrency?: ProductCurrency;
@@ -136,3 +142,7 @@ export interface UpdateProductInput extends Partial<CreateProductInput> {
   clearCategories?: boolean;
   clearVariants?: boolean;
 }
+
+/** Active dashboard writes use pricing, never a root price. */
+export type DashboardProductInput = Omit<CreateProductInput, 'price' | 'marketUserId'> & { marketUserId?: string; pricing?: ProductPricingInput };
+export type DashboardProductUpdate = DashboardProductInput & { id: string; clearBrand?: boolean; clearCategories?: boolean; clearVariants?: boolean };

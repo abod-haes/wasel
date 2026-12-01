@@ -12,7 +12,7 @@ import { ProductVariantsManager } from '@/features/products/components/product-v
 import { useDebouncedSelectSearch } from '@/features/products/hooks/use-debounced-select-search';
 import { useProductQuery, useUpdateProductMutation } from '@/features/products/hooks/use-products-query';
 import { buildProductsListRoute } from '@/features/products/lib/product-list-url';
-import type { CreateProductInput } from '@/features/products/types/product-types';
+import type { DashboardProductInput } from '@/features/products/types/product-types';
 import { ROUTES } from '@/constants/routes';
 import { isAdminRole, isMarketRole } from '@/services/auth/auth-roles';
 import { useAuthStore } from '@/store/use-auth-store';
@@ -60,7 +60,7 @@ export default function ProductEditPage(): React.JSX.Element {
     return <Navigate to={ROUTES.unauthorized} replace />;
   }
 
-  const submitProduct = (payload: CreateProductInput): void => {
+  const submitProduct = (payload: DashboardProductInput): void => {
     updateProductMutation.mutate(
       {
         id: productId,

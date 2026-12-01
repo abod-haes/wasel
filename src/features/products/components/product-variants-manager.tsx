@@ -161,6 +161,7 @@ export function ProductVariantsManager({
         localId: variant.localId,
         id: variant.id,
         name: variant.name,
+        originalBasePrice: variant.price,
         imagePath: variant.imagePath,
         imageFile: variant.imageFile,
         sortOrder: variant.sortOrder ?? 0,
@@ -213,6 +214,7 @@ export function ProductVariantsManager({
       localId: variantValues.localId ?? buildLocalVariantId(),
       id: variantValues.id,
       name: normalizedName,
+      price: variantValues.price.trim() ? parseVariantUsdPrice(variantValues.price) : undefined,
       imagePath: variantValues.imagePath.trim() || undefined,
       imageFile: variantValues.imageFile,
       sortOrder: parseSortOrder(variantValues.sortOrder, currentVariants.length),
@@ -245,7 +247,7 @@ export function ProductVariantsManager({
     }
 
     if (isLocalMode) {
-      upsertLocalVariant(formValues);
+      try { upsertLocalVariant(formValues); } catch (error) { setPriceError(error instanceof Error ? error.message : 'السعر غير صالح.'); }
       return;
     }
 
@@ -384,7 +386,7 @@ export function ProductVariantsManager({
                         {variant.isDefault ? <Badge variant="default">افتراضية</Badge> : null}
                       </div>
                       <p className="text-sm text-muted-foreground">الترتيب: {variant.sortOrder}</p>
-                      {!isLocalMode && variant.originalBasePrice != null ? (
+                      {variant.originalBasePrice != null ? (
                         <p className="text-sm font-medium" dir="ltr">{variant.originalBasePrice} USD</p>
                       ) : null}
                     </div>
@@ -453,9 +455,9 @@ export function ProductVariantsManager({
               </label>
             </div>
 
-            {!isLocalMode ? (
+            {(
               <label className="block space-y-1 text-sm">
-                <span className="font-medium text-foreground">السعر الأساسي للنكهة بالدولار (USD) *</span>
+                <span className="font-medium text-foreground">السعر الأساسي للنكهة بالدولار (USD) {isLocalMode ? '(مطلوب للتسعير المستقل)' : '*'}</span>
                 <Input
                   type="number"
                   min="0"
@@ -472,7 +474,7 @@ export function ProductVariantsManager({
                 <span className="text-xs text-muted-foreground">السعر قبل الخصم؛ تعديله لا يغيّر أسعار النكهات الأخرى.</span>
                 {priceError ? <span className="block text-xs text-destructive" role="alert">{priceError}</span> : null}
               </label>
-            ) : null}
+            )}
 
             <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
               <label className="space-y-1 text-sm">

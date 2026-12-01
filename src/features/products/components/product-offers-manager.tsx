@@ -114,7 +114,8 @@ export function ProductOffersManager({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingOffer, setEditingOffer] = useState<ProductOfferResponse | null>(null);
   const [form, setForm] = useState<OfferFormState>(emptyForm);
-  const basePrice = product.originalBasePrice ?? product.basePrice ?? product.price;
+  const originalPrices = product.variants.map(variant => variant.originalBasePrice);
+  const basePrice = originalPrices.length && originalPrices.every((price): price is number => typeof price === 'number' && Number.isFinite(price) && price >= 0) ? Math.min(...originalPrices as number[]) : Number.NaN;
   const isMutating =
     createMutation.isPending || updateMutation.isPending || deleteMutation.isPending;
 
@@ -176,7 +177,7 @@ export function ProductOffersManager({
       toast.error('نسبة الخصم يجب أن تكون أكبر من 0 وحتى 100');
       return false;
     }
-    if (form.discountType === 'FixedPrice' && (value < 0 || value >= basePrice)) {
+    if (form.discountType === 'FixedPrice' && (!Number.isFinite(basePrice) || value < 0 || value >= basePrice)) {
       toast.error('السعر الثابت يجب أن يكون أقل من السعر الأساسي للمنتج');
       return false;
     }

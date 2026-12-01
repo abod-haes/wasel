@@ -192,7 +192,7 @@ export function ProductsTable({
       {
         key: 'price',
         header: t('products.table.price'),
-        renderCell: (product: Product) => <span className="font-medium">{formatPrice(product.price)}</span>,
+        renderCell: (product: Product) => <span className="font-medium">{product.priceRange ? `${formatPrice(product.priceRange.min)}${product.priceRange.min !== product.priceRange.max ? ' – ' + formatPrice(product.priceRange.max) : ''} ${product.priceRange.currency}` : '—'}</span>,
       },
       {
         key: 'cart',

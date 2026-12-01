@@ -13,7 +13,7 @@ import {
 } from '@/features/products/components/product-variants-manager';
 import { useCreateProductMutation } from '@/features/products/hooks/use-products-query';
 import { useDebouncedSelectSearch } from '@/features/products/hooks/use-debounced-select-search';
-import type { CreateProductInput } from '@/features/products/types/product-types';
+import type { DashboardProductInput } from '@/features/products/types/product-types';
 import { isAdminRole, isMarketRole } from '@/services/auth/auth-roles';
 import { useAuthStore } from '@/store/use-auth-store';
 
@@ -41,7 +41,7 @@ export default function ProductCreatePage(): React.JSX.Element {
     );
   }
 
-  const submitProduct = (payload: CreateProductInput): void => {
+  const submitProduct = (payload: DashboardProductInput): void => {
     createProductMutation.mutate(
       {
         ...payload,

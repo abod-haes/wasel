@@ -24,11 +24,11 @@ import type { Brand } from '@/features/brands/types/brand-types';
 import type { CategoryOption } from '@/features/categories/types/category-types';
 import type { MarketOption } from '@/features/markets/types/market-types';
 import {
-  createProductSchema,
-  editProductDetailsSchema,
+  dashboardCreateProductSchema,
+  dashboardEditProductSchema,
 } from '@/features/products/schemas/product-form-schema';
 import type {
-  CreateProductInput,
+  DashboardProductInput,
   Product,
   ProductVariantInput,
   ProductWeightUnit,
@@ -53,7 +53,7 @@ interface ProductDetailsFormProps {
   fixedMarketName?: string;
   variants?: ProductVariantInput[];
   isSubmitting?: boolean;
-  onSubmit: (payload: CreateProductInput) => void;
+  onSubmit: (payload: DashboardProductInput) => void;
   onBack?: () => void;
 }
 
@@ -67,6 +67,7 @@ interface ProductDetailsValues {
   weightUnit: ProductWeightUnit | 'none';
   description: string;
   price: string;
+  pricingMode: 'none' | 'uniform' | 'perVariant';
   imageFile?: File;
   categoryIds: string[];
 }
@@ -94,6 +95,7 @@ const defaultValues: ProductDetailsValues = {
   weightUnit: 'none',
   description: '',
   price: '',
+  pricingMode: 'uniform',
   imageFile: undefined,
   categoryIds: [],
 };
@@ -152,7 +154,8 @@ export function ProductDetailsForm({
           weight: product.weight != null ? String(product.weight) : '',
           weightUnit: product.weightUnit ?? 'none',
           description: product.description ?? '',
-          price: String(product.basePrice ?? product.prices?.basePrice ?? product.price),
+          price: '',
+          pricingMode: 'none',
           imageFile: undefined,
           categoryIds: product.categories.map((category) => category.id),
         }
@@ -175,7 +178,8 @@ export function ProductDetailsForm({
         weight: product.weight != null ? String(product.weight) : '',
         weightUnit: product.weightUnit ?? 'none',
         description: product.description ?? '',
-        price: String(product.basePrice ?? product.prices?.basePrice ?? product.price),
+        price: '',
+          pricingMode: 'none',
         imageFile: undefined,
         categoryIds: product.categories.map((category) => category.id),
       });
@@ -263,7 +267,7 @@ export function ProductDetailsForm({
       (values.marketUserId === NONE_VALUE
         ? undefined
         : normalizeSelectId(values.marketUserId) || undefined);
-    const schema = mode === 'edit' ? editProductDetailsSchema : createProductSchema;
+    const schema = mode === 'edit' ? dashboardEditProductSchema : dashboardCreateProductSchema;
 
     const parsed = schema.safeParse({
       name: values.name,
@@ -274,7 +278,7 @@ export function ProductDetailsForm({
       weight: parseOptionalNumber(values.weight),
       weightUnit: values.weightUnit === 'none' ? undefined : values.weightUnit,
       description: values.description,
-      price: values.price.trim() === '' ? Number.NaN : Number(values.price),
+      ...(values.pricingMode === 'uniform' ? { pricing: { mode: 'uniform', price: values.price.trim() === '' ? Number.NaN : Number(values.price) } } : values.pricingMode === 'perVariant' ? { pricing: { mode: 'perVariant' } } : {}),
       imageFile: values.imageFile,
       categoryIds: values.categoryIds,
       ...(variants != null ? { variants } : {}),
@@ -291,7 +295,7 @@ export function ProductDetailsForm({
         weight: fieldErrors.weight?.[0],
         weightUnit: fieldErrors.weightUnit?.[0],
         description: fieldErrors.description?.[0],
-        price: fieldErrors.price?.[0],
+        price: fieldErrors.pricing?.[0] ?? fieldErrors.variants?.[0],
         imageFile: fieldErrors.imageFile?.[0],
         categoryIds: fieldErrors.categoryIds?.[0],
       });
@@ -489,30 +493,28 @@ export function ProductDetailsForm({
               </FormField>
             </div>
 
-            <FormField labelKey="السعر الأساسي (USD)" htmlFor="product-price" required error={errors.price}>
-              <Input
-                id="product-price"
-                type="number"
-                min="0"
-                step="0.01"
-                value={values.price}
-                onChange={(event) => setValues((previous) => ({ ...previous, price: event.target.value }))}
-              />
-            </FormField>
+            <div className="space-y-3">
+              <FormField labelKey="نمط التسعير" htmlFor="product-pricing-mode" error={errors.price}>
+                <select id="product-pricing-mode" className="h-10 w-full rounded-md border border-input bg-background px-3"
+                  value={values.pricingMode}
+                  onChange={event => setValues(previous => ({ ...previous, pricingMode: event.target.value as ProductDetailsValues['pricingMode'] }))}>
+                  {mode === 'edit' ? <option value="none">تعديل البيانات دون تغيير الأسعار</option> : null}
+                  <option value="uniform">سعر موحد لكل النكهات</option>
+                  {mode === 'create' ? <option value="perVariant">سعر مستقل لكل نكهة</option> : null}
+                </select>
+              </FormField>
+              {values.pricingMode === 'uniform' ? (
+                <FormField labelKey="السعر الموحد قبل الخصم (USD)" htmlFor="product-price" required error={errors.price}>
+                  <Input id="product-price" type="number" min="0" step="0.01" value={values.price}
+                    onChange={event => setValues(previous => ({ ...previous, price: event.target.value }))} />
+                  {mode === 'edit' ? <p className="text-sm text-muted-foreground">سيتم تغيير أسعار جميع النكهات عند الحفظ.</p> : null}
+                </FormField>
+              ) : values.pricingMode === 'perVariant' ? <p className="text-sm text-muted-foreground">أدخل سعر كل نكهة في قسم النكهات.</p> : null}
+            </div>
           </div>
 
-          {mode === 'edit' && product?.prices ? (
-            <div className="rounded-xl border bg-muted/30 p-4">
-              <p className="text-sm font-semibold">الأسعار المحسوبة من آخر قراءة</p>
-              <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
-                <span>{formatPricePreview(product.prices.priceUsd)} USD</span>
-                <span>{formatPricePreview(product.prices.priceSyp)} SYP</span>
-                <span>{formatPricePreview(product.prices.priceTry)} TRY</span>
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                عملة العرض الحالية: {product.prices.displayCurrency} — {formatPricePreview(product.prices.displayPrice)} {product.prices.displayCurrency}
-              </p>
-            </div>
+          {mode === 'edit' && product?.priceRange ? (
+            <p className="text-sm text-muted-foreground">نطاق أسعار العرض الحالي: {formatPricePreview(product.priceRange.min)} – {formatPricePreview(product.priceRange.max)} {product.priceRange.currency}</p>
           ) : null}
 
           <div className="space-y-3 rounded-xl border p-4">

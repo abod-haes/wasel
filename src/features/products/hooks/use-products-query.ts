@@ -6,7 +6,7 @@ import { queryKeys } from '@/constants/query-keys';
 import { productImagesApi } from '@/features/products/api/product-images-api';
 import { productVariantsApi, type ProductVariantMutationPayload } from '@/features/products/api/product-variants-api';
 import { productsDashboardApi } from '@/features/products/api/products-dashboard-api';
-import type { CreateProductInput, ProductsFilter, UpdateProductInput } from '@/features/products/types/product-types';
+import type { DashboardProductInput, ProductsFilter, DashboardProductUpdate } from '@/features/products/types/product-types';
 import type { PaginationParams } from '@/types/api';
 
 export const useProductsQuery = (filters: ProductsFilter, pagination: PaginationParams) => useQuery({
@@ -36,7 +36,7 @@ export const useCreateProductMutation = () => {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   return useMutation({
-    mutationFn: (payload: CreateProductInput) => productsDashboardApi.createProduct(payload),
+    mutationFn: (payload: DashboardProductInput) => productsDashboardApi.createProduct(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.root });
       void queryClient.invalidateQueries({ queryKey: queryKeys.categories.root });
@@ -49,7 +49,7 @@ export const useUpdateProductMutation = () => {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   return useMutation({
-    mutationFn: (payload: UpdateProductInput) => productsDashboardApi.updateProduct(payload),
+    mutationFn: (payload: DashboardProductUpdate) => productsDashboardApi.updateProduct(payload),
     onSuccess: (_, payload) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.root });
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.detail(payload.id) });
