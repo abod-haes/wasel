@@ -1,13 +1,27 @@
 import { env } from '@/env';
-import type { ProductVariant, ProductVariantInput } from '@/features/products/types/product-types';
+import type { ProductCurrency, ProductPriceInfo, ProductVariant, ProductVariantInput, ProductWeightUnit } from '@/features/products/types/product-types';
 import { apiClient } from '@/services/api/client';
 import { delay } from '@/services/mock/mock-utils';
+import { canDeleteExistingVariant, parseVariantUsdPrice } from '@/features/products/lib/variant-pricing';
 
 interface ProductVariantApiResponse {
   Id?: string;
   id?: string;
   Name?: string;
   name?: string;
+  code?: string | null;
+  barcode?: string | null;
+  price: number;
+  basePrice: number;
+  baseCurrency: 'USD';
+  priceCurrency: ProductCurrency;
+  prices: ProductPriceInfo;
+  originalPrice: number;
+  originalBasePrice: number;
+  originalPrices?: ProductPriceInfo | null;
+  hasActiveOffer: boolean;
+  weight?: number | null;
+  weightUnit?: ProductWeightUnit | null;
   ImagePath?: string | null;
   imagePath?: string | null;
   ThumbnailPath?: string | null;
@@ -21,6 +35,7 @@ interface ProductVariantApiResponse {
 export interface ProductVariantMutationPayload extends ProductVariantInput {
   productId: string;
   variantId?: string;
+  price: number;
 }
 
 const mockVariantsDb = new Map<string, ProductVariant[]>();
@@ -35,9 +50,27 @@ const normalizeOptionalText = (value?: string | null): string | undefined => {
 };
 
 const mapProductVariantResponse = (variant: ProductVariantApiResponse, index = 0): ProductVariant => {
+  if (typeof variant.originalBasePrice !== 'number' || typeof variant.price !== 'number') {
+    throw new Error('استجابة تسعير النكهة غير متوافقة مع العقد الجديد.');
+  }
+  parseVariantUsdPrice(variant.originalBasePrice);
+  parseVariantUsdPrice(variant.price);
   return {
     id: variant.Id ?? variant.id ?? '',
     name: variant.Name ?? variant.name ?? '',
+    code: variant.code,
+    barcode: variant.barcode,
+    price: variant.price,
+    basePrice: variant.basePrice,
+    baseCurrency: variant.baseCurrency,
+    priceCurrency: variant.priceCurrency,
+    prices: variant.prices,
+    originalPrice: variant.originalPrice,
+    originalBasePrice: variant.originalBasePrice,
+    originalPrices: variant.originalPrices,
+    hasActiveOffer: variant.hasActiveOffer,
+    weight: variant.weight,
+    weightUnit: variant.weightUnit,
     imagePath: variant.ImagePath ?? variant.imagePath ?? null,
     thumbnailPath: variant.ThumbnailPath ?? variant.thumbnailPath ?? null,
     sortOrder: variant.SortOrder ?? variant.sortOrder ?? index,
@@ -69,6 +102,11 @@ const normalizeVariantList = (variants: ProductVariant[]): ProductVariant[] => {
 const buildVariantFormData = (payload: ProductVariantInput): FormData => {
   const formData = new FormData();
   formData.append('Name', payload.name.trim());
+  formData.append('Price', String(parseVariantUsdPrice(payload.price)));
+  if (payload.code != null) formData.append('Code', payload.code);
+  if (payload.barcode != null) formData.append('Barcode', payload.barcode);
+  if (payload.weight != null) formData.append('Weight', String(payload.weight));
+  if (payload.weightUnit != null) formData.append('WeightUnit', payload.weightUnit);
 
   const imagePath = normalizeOptionalText(payload.imagePath);
   const imageId = normalizeOptionalText(payload.imageId);
@@ -85,7 +123,7 @@ const buildVariantFormData = (payload: ProductVariantInput): FormData => {
     formData.append('SortOrder', String(payload.sortOrder));
   }
 
-  formData.append('IsDefault', String(Boolean(payload.isDefault)));
+  if (payload.isDefault) formData.append('IsDefault', 'true');
 
   if (payload.imageFile) {
     formData.append('Image', payload.imageFile);
@@ -108,6 +146,7 @@ export const productVariantsApi = {
   },
 
   async createProductVariant(payload: ProductVariantMutationPayload): Promise<ProductVariant> {
+    const price = parseVariantUsdPrice(payload.price);
     const normalizedName = payload.name.trim();
 
     if (!normalizedName) {
@@ -120,6 +159,12 @@ export const productVariantsApi = {
       const createdVariant: ProductVariant = {
         id: buildVariantId(),
         name: normalizedName,
+        price,
+        originalBasePrice: price,
+        basePrice: price,
+        baseCurrency: 'USD',
+        priceCurrency: 'USD',
+        originalPrice: price,
         imagePath: payload.imageFile ? URL.createObjectURL(payload.imageFile) : normalizeOptionalText(payload.imagePath) ?? null,
         sortOrder: payload.sortOrder ?? currentVariants.length,
         isDefault: Boolean(payload.isDefault) || currentVariants.length === 0,
@@ -138,6 +183,7 @@ export const productVariantsApi = {
   },
 
   async updateProductVariant(payload: ProductVariantMutationPayload): Promise<ProductVariant> {
+    const price = parseVariantUsdPrice(payload.price);
     if (!payload.variantId) {
       throw new Error('Variant id is required.');
     }
@@ -156,11 +202,17 @@ export const productVariantsApi = {
           ? {
               ...variant,
               name: normalizedName,
+              price,
+              originalBasePrice: price,
+              basePrice: price,
+              baseCurrency: 'USD',
+              priceCurrency: 'USD',
+              originalPrice: price,
               imagePath: payload.imageFile
                 ? URL.createObjectURL(payload.imageFile)
                 : normalizeOptionalText(payload.imagePath) ?? variant.imagePath ?? null,
               sortOrder: payload.sortOrder ?? variant.sortOrder,
-              isDefault: Boolean(payload.isDefault),
+              isDefault: payload.isDefault || variant.isDefault,
             }
           : variant
       );
@@ -187,6 +239,9 @@ export const productVariantsApi = {
     if (env.enableMockApi) {
       await delay(250);
       const currentVariants = mockVariantsDb.get(productId) ?? [];
+      if (!canDeleteExistingVariant(currentVariants.length)) {
+        throw new Error('لا يمكن حذف آخر نكهة للمنتج.');
+      }
       mockVariantsDb.set(
         productId,
         normalizeVariantList(currentVariants.filter((variant) => variant.id !== variantId))
@@ -194,6 +249,10 @@ export const productVariantsApi = {
       return;
     }
 
+    const variants = await this.getProductVariants(productId);
+    if (!canDeleteExistingVariant(variants.length)) {
+      throw new Error('لا يمكن حذف آخر نكهة للمنتج.');
+    }
     await apiClient.delete(`/api/Products/${productId}/variants/${variantId}`);
   },
 };

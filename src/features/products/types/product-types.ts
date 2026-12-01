@@ -11,6 +11,19 @@ export interface ProductImage {
 export interface ProductVariant {
   id: string;
   name: string;
+  code?: string | null;
+  barcode?: string | null;
+  price?: number;
+  basePrice?: number;
+  baseCurrency?: 'USD';
+  priceCurrency?: ProductCurrency;
+  prices?: ProductPriceInfo;
+  originalPrice?: number;
+  originalBasePrice?: number;
+  originalPrices?: ProductPriceInfo | null;
+  hasActiveOffer?: boolean;
+  weight?: number | null;
+  weightUnit?: ProductWeightUnit | null;
   imagePath?: string | null;
   thumbnailPath?: string | null;
   sortOrder: number;
@@ -74,6 +87,11 @@ export interface ProductsFilter {
 export interface ProductVariantInput {
   id?: string;
   name: string;
+  price?: number;
+  code?: string | null;
+  barcode?: string | null;
+  weight?: number | null;
+  weightUnit?: ProductWeightUnit | null;
   imageFile?: File;
   imagePath?: string | null;
   imageId?: string;

@@ -30,6 +30,7 @@ import {
 import type { ProductVariantInput } from '@/features/products/types/product-types';
 import { resolveMediaPath } from '@/lib/utils';
 import { ProductPreviewImage } from '@/features/products/components/product-preview-image';
+import { canDeleteExistingVariant, getVariantEditPrice, parseVariantUsdPrice } from '@/features/products/lib/variant-pricing';
 
 export interface PendingProductVariant extends ProductVariantInput {
   localId: string;
@@ -45,6 +46,7 @@ interface VariantFormValues {
   localId?: string;
   id?: string;
   name: string;
+  price: string;
   imagePath: string;
   imageFile?: File;
   sortOrder: string;
@@ -55,6 +57,7 @@ interface DisplayVariant {
   localId?: string;
   id?: string;
   name: string;
+  originalBasePrice?: number;
   imagePath?: string | null;
   thumbnailPath?: string | null;
   imageFile?: File;
@@ -66,6 +69,7 @@ const defaultVariantValues: VariantFormValues = {
   localId: undefined,
   id: undefined,
   name: '',
+  price: '',
   imagePath: '',
   imageFile: undefined,
   sortOrder: '0',
@@ -106,6 +110,7 @@ const buildInitialValues = (variant?: DisplayVariant, nextSortOrder = 0): Varian
     localId: variant.localId,
     id: variant.id,
     name: variant.name,
+    price: getVariantEditPrice(variant.originalBasePrice),
     imagePath: variant.imagePath ?? '',
     imageFile: variant.imageFile,
     sortOrder: String(variant.sortOrder),
@@ -146,6 +151,7 @@ export function ProductVariantsManager({
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formValues, setFormValues] = useState<VariantFormValues>(defaultVariantValues);
   const [nameError, setNameError] = useState('');
+  const [priceError, setPriceError] = useState('');
   const [variantToDelete, setVariantToDelete] = useState<DisplayVariant | null>(null);
 
   const apiVariants = variantsQuery.data ?? [];
@@ -165,6 +171,7 @@ export function ProductVariantsManager({
     return apiVariants.map((variant) => ({
       id: variant.id,
       name: variant.name,
+      originalBasePrice: variant.originalBasePrice,
       imagePath: variant.imagePath,
       thumbnailPath: variant.thumbnailPath,
       sortOrder: variant.sortOrder,
@@ -179,6 +186,7 @@ export function ProductVariantsManager({
   useEffect(() => {
     if (!isDialogOpen) {
       setNameError('');
+      setPriceError('');
     }
   }, [isDialogOpen]);
 
@@ -224,8 +232,15 @@ export function ProductVariantsManager({
 
     const normalizedName = formValues.name.trim();
 
-    if (!normalizedName) {
-      setNameError('اسم النكهة مطلوب');
+    if (!normalizedName || normalizedName.length > 128) {
+      setNameError('اسم النكهة مطلوب، بحد أقصى 128 حرفاً.');
+      return;
+    }
+    if (displayedVariants.some((variant) =>
+      (isLocalMode ? variant.localId !== formValues.localId : variant.id !== formValues.id) &&
+      variant.name.trim().toLowerCase() === normalizedName.toLowerCase()
+    )) {
+      setNameError('اسم النكهة مستخدم مسبقاً.');
       return;
     }
 
@@ -238,8 +253,18 @@ export function ProductVariantsManager({
       return;
     }
 
+    let price: number;
+    try {
+      price = parseVariantUsdPrice(formValues.price);
+      setPriceError('');
+    } catch (error) {
+      setPriceError(error instanceof Error ? error.message : 'السعر غير صالح.');
+      return;
+    }
+
     const payload = {
       productId,
+      price,
       variantId: formValues.id,
       name: normalizedName,
       imagePath: formValues.imagePath.trim() || undefined,
@@ -274,7 +299,7 @@ export function ProductVariantsManager({
       return;
     }
 
-    if (!productId || !variantToDelete.id) {
+    if (!productId || !variantToDelete.id || !canDeleteExistingVariant(displayedVariants.length)) {
       return;
     }
 
@@ -359,6 +384,9 @@ export function ProductVariantsManager({
                         {variant.isDefault ? <Badge variant="default">افتراضية</Badge> : null}
                       </div>
                       <p className="text-sm text-muted-foreground">الترتيب: {variant.sortOrder}</p>
+                      {!isLocalMode && variant.originalBasePrice != null ? (
+                        <p className="text-sm font-medium" dir="ltr">{variant.originalBasePrice} USD</p>
+                      ) : null}
                     </div>
                   </div>
 
@@ -367,7 +395,7 @@ export function ProductVariantsManager({
                       <Pencil className="h-4 w-4" />
                       تعديل
                     </Button>
-                    <Button type="button" variant="outline" size="sm" onClick={() => setVariantToDelete(variant)} disabled={isSaving || isDeleting}>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setVariantToDelete(variant)} disabled={isSaving || isDeleting || (!isLocalMode && !canDeleteExistingVariant(displayedVariants.length))}>
                       <Trash2 className="h-4 w-4" />
                       حذف
                     </Button>
@@ -424,6 +452,27 @@ export function ProductVariantsManager({
                 <span className="font-medium text-foreground">النكهة الافتراضية</span>
               </label>
             </div>
+
+            {!isLocalMode ? (
+              <label className="block space-y-1 text-sm">
+                <span className="font-medium text-foreground">السعر الأساسي للنكهة بالدولار (USD) *</span>
+                <Input
+                  type="number"
+                  min="0"
+                  step="any"
+                  dir="ltr"
+                  value={formValues.price}
+                  disabled={isSaving}
+                  aria-invalid={Boolean(priceError)}
+                  onChange={(event) => {
+                    setFormValues((previous) => ({ ...previous, price: event.target.value }));
+                    setPriceError('');
+                  }}
+                />
+                <span className="text-xs text-muted-foreground">السعر قبل الخصم؛ تعديله لا يغيّر أسعار النكهات الأخرى.</span>
+                {priceError ? <span className="block text-xs text-destructive" role="alert">{priceError}</span> : null}
+              </label>
+            ) : null}
 
             <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
               <label className="space-y-1 text-sm">
