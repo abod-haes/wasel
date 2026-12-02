@@ -16,6 +16,7 @@ import { ProductFilters } from '@/features/products/components/product-filters';
 import { useDebouncedSelectSearch } from '@/features/products/hooks/use-debounced-select-search';
 import type { Brand } from '@/features/brands/types/brand-types';
 import type { MarketOption } from '@/features/markets/types/market-types';
+import { CatalogWorkbookControls } from '@/features/products/components/catalog-workbook-controls';
 import { ProductsTable } from '@/features/products/components/products-table';
 import { useDeleteProductMutation, useImportProductsMutation, useProductsQuery } from '@/features/products/hooks/use-products-query';
 import {
@@ -110,7 +111,7 @@ export default function ProductsPage(): React.JSX.Element {
   const handleImport = (files: FileList | null): void => {
     const file = files?.[0];
     if (!file) return;
-    importProductsMutation.mutate(file);
+    if (window.confirm('استيراد المورد قد يستبدل كتالوج الأسواق الموجودة في الملف. هل تريد المتابعة؟')) importProductsMutation.mutate(file);
     if (importInputRef.current) importInputRef.current.value = '';
   };
 
@@ -141,6 +142,8 @@ export default function ProductsPage(): React.JSX.Element {
           تعرض هذه الصفحة منتجات متجرك فقط، وأي منتج جديد يُربط بحسابك تلقائيًا.
         </div>
       )}
+
+      {!isMarket && isAdminRole(currentUser?.roles ?? []) ? <CatalogWorkbookControls /> : null}
 
       <ProductFilters
         filters={filters}

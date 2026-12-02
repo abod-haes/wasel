@@ -50,7 +50,7 @@ const mapProduct = (product: ProductApiResponse): Product => {
   const range = product.priceRange;
   if (!range || !Number.isFinite(range.min) || !Number.isFinite(range.max) || range.min < 0 || range.max < range.min || !['USD', 'SYP', 'TRY'].includes(range.currency) ||
       !product.defaultVariantId || !variants.some(v => v.id === product.defaultVariantId) ||
-      variants.some(v => !v.id || v.id === product.id || typeof v.originalBasePrice !== 'number' || !Number.isFinite(v.originalBasePrice) || typeof v.price !== 'number' || !Number.isFinite(v.price))) {
+      variants.some(v => !v.id || v.id === product.id || typeof v.originalBasePrice !== 'number' || !Number.isFinite(v.originalBasePrice) || typeof v.price !== 'number' || !Number.isFinite(v.price) || v.price < 0 || v.originalBasePrice < 0)) {
     throw new Error('بيانات المنتج لا تطابق عقد تسعير النكهات الجديد.');
   }
 
@@ -63,7 +63,7 @@ const mapProduct = (product: ProductApiResponse): Product => {
     type: normalizeOptionalText(product.type ?? product.Type),
     weight: product.weight ?? product.Weight, weightUnit: product.weightUnit ?? product.WeightUnit,
     description: normalizeOptionalText(product.description ?? product.Description),
-    price: range.min, // compatibility for isolated legacy views only
+    price: range.min, // legacy view-only projection; not a purchase/write amount
     priceRange: range,
     defaultVariantId: product.defaultVariantId,
     hasActiveOffer: product.hasActiveOffer ?? product.HasActiveOffer ?? false,
@@ -121,6 +121,14 @@ const appendCreateFields = (formData: FormData, payload: DashboardProductInput &
   appendVariantsToFormData(formData, payload.variants, payload.pricing);
 };
 
+export interface CatalogWorkbookResult {
+  dryRun: boolean;
+  productRows: number;
+  flavorRows: number;
+  updatedProducts: number;
+  updatedFlavors: number;
+  changes: Array<{ entityType?: string | null; entityId: string; field?: string | null; before?: string | null; after?: string | null }>;
+}
 export const productsDashboardApi = {
   async getProducts(filters: ProductsFilter, pagination: PaginationParams, signal?: AbortSignal): Promise<PaginatedData<Product>> {
     if (env.enableMockApi) {
@@ -229,6 +237,17 @@ export const productsDashboardApi = {
     await apiClient.delete(`/api/Products/${productId}`);
   },
 
+  async exportWorkbook(): Promise<Blob> {
+    const { data } = await apiClient.get<Blob>('/api/Products/catalog-workbook/export', { responseType: 'blob' });
+    return data;
+  },
+  async importWorkbook(file: File, dryRun: boolean): Promise<CatalogWorkbookResult> {
+    const formData = new FormData();
+    formData.append('File', file);
+    const { data } = await apiClient.post<CatalogWorkbookResult>('/api/Products/catalog-workbook/import', formData, { params: { dryRun } });
+    if (data?.dryRun !== dryRun || !Array.isArray(data.changes)) throw new Error('استجابة Excel غير متوافقة مع العقد.');
+    return data;
+  },
   async importProducts(file: File): Promise<unknown> {
     if (env.enableMockApi) return { imported: 0, mock: true };
     const formData = new FormData();

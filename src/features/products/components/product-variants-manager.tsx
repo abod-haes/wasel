@@ -27,7 +27,7 @@ import {
   useProductVariantsQuery,
   useUpdateProductVariantMutation,
 } from '@/features/products/hooks/use-products-query';
-import type { ProductVariantInput } from '@/features/products/types/product-types';
+import type { ProductVariantInput, ProductWeightUnit } from '@/features/products/types/product-types';
 import { resolveMediaPath } from '@/lib/utils';
 import { ProductPreviewImage } from '@/features/products/components/product-preview-image';
 import { canDeleteExistingVariant, getVariantEditPrice, parseVariantUsdPrice } from '@/features/products/lib/variant-pricing';
@@ -47,6 +47,10 @@ interface VariantFormValues {
   id?: string;
   name: string;
   price: string;
+  code: string;
+  barcode: string;
+  weight: string;
+  weightUnit: ProductWeightUnit | '';
   imagePath: string;
   imageFile?: File;
   sortOrder: string;
@@ -58,6 +62,10 @@ interface DisplayVariant {
   id?: string;
   name: string;
   originalBasePrice?: number;
+  code?: string | null;
+  barcode?: string | null;
+  weight?: number | null;
+  weightUnit?: ProductWeightUnit | null;
   imagePath?: string | null;
   thumbnailPath?: string | null;
   imageFile?: File;
@@ -70,6 +78,7 @@ const defaultVariantValues: VariantFormValues = {
   id: undefined,
   name: '',
   price: '',
+  code: '', barcode: '', weight: '', weightUnit: '',
   imagePath: '',
   imageFile: undefined,
   sortOrder: '0',
@@ -111,6 +120,8 @@ const buildInitialValues = (variant?: DisplayVariant, nextSortOrder = 0): Varian
     id: variant.id,
     name: variant.name,
     price: getVariantEditPrice(variant.originalBasePrice),
+    code: variant.code ?? '', barcode: variant.barcode ?? '',
+    weight: variant.weight == null ? '' : String(variant.weight), weightUnit: variant.weightUnit ?? '',
     imagePath: variant.imagePath ?? '',
     imageFile: variant.imageFile,
     sortOrder: String(variant.sortOrder),
@@ -162,6 +173,7 @@ export function ProductVariantsManager({
         id: variant.id,
         name: variant.name,
         originalBasePrice: variant.price,
+        code: variant.code, barcode: variant.barcode, weight: variant.weight, weightUnit: variant.weightUnit,
         imagePath: variant.imagePath,
         imageFile: variant.imageFile,
         sortOrder: variant.sortOrder ?? 0,
@@ -173,6 +185,7 @@ export function ProductVariantsManager({
       id: variant.id,
       name: variant.name,
       originalBasePrice: variant.originalBasePrice,
+      code: variant.code, barcode: variant.barcode, weight: variant.weight, weightUnit: variant.weightUnit,
       imagePath: variant.imagePath,
       thumbnailPath: variant.thumbnailPath,
       sortOrder: variant.sortOrder,
@@ -215,6 +228,8 @@ export function ProductVariantsManager({
       id: variantValues.id,
       name: normalizedName,
       price: variantValues.price.trim() ? parseVariantUsdPrice(variantValues.price) : undefined,
+      code: variantValues.code.trim() || undefined, barcode: variantValues.barcode.trim() || undefined,
+      weight: variantValues.weight.trim() ? Number(variantValues.weight) : undefined, weightUnit: variantValues.weightUnit || undefined,
       imagePath: variantValues.imagePath.trim() || undefined,
       imageFile: variantValues.imageFile,
       sortOrder: parseSortOrder(variantValues.sortOrder, currentVariants.length),
@@ -225,7 +240,7 @@ export function ProductVariantsManager({
       ? currentVariants.map((variant) => (variant.localId === variantValues.localId ? nextVariant : variant))
       : [...currentVariants, nextVariant];
 
-    onVariantsChange?.(normalizeLocalVariants(nextVariants));
+    onVariantsChange?.(normalizeLocalVariants(nextVariants.map(v => nextVariant.isDefault ? { ...v, isDefault: v.localId === nextVariant.localId } : v)));
     closeDialog();
   };
 
@@ -269,6 +284,8 @@ export function ProductVariantsManager({
       price,
       variantId: formValues.id,
       name: normalizedName,
+      code: formValues.code.trim() || undefined, barcode: formValues.barcode.trim() || undefined,
+      weight: formValues.weight.trim() ? Number(formValues.weight) : undefined, weightUnit: formValues.weightUnit || undefined,
       imagePath: formValues.imagePath.trim() || undefined,
       imageFile: formValues.imageFile,
       sortOrder: parseSortOrder(formValues.sortOrder, displayedVariants.length),
@@ -476,6 +493,12 @@ export function ProductVariantsManager({
               </label>
             )}
 
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1 text-sm">الكود<Input maxLength={64} value={formValues.code} onChange={e => setFormValues(v => ({ ...v, code: e.target.value }))} /></label>
+              <label className="space-y-1 text-sm">الباركود<Input maxLength={64} value={formValues.barcode} onChange={e => setFormValues(v => ({ ...v, barcode: e.target.value }))} /></label>
+              <label className="space-y-1 text-sm">الوزن<Input type="number" min="0" step="any" value={formValues.weight} onChange={e => setFormValues(v => ({ ...v, weight: e.target.value }))} /></label>
+              <label className="space-y-1 text-sm">الوحدة<select className="h-10 w-full rounded-md border bg-background px-3" value={formValues.weightUnit} onChange={e => setFormValues(v => ({ ...v, weightUnit: e.target.value as ProductWeightUnit | '' }))}><option value="">—</option><option value="g">g</option><option value="Kg">Kg</option><option value="L">L</option></select></label>
+            </div>
             <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
               <label className="space-y-1 text-sm">
                 <span className="font-medium text-foreground">مسار / رابط صورة النكهة</span>
