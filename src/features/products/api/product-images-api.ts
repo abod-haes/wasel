@@ -5,7 +5,7 @@ import { delay } from '@/services/mock/mock-utils';
 // Bound the entire request, including the server response, so pending image
 // mutations cannot leave the controls locked indefinitely.
 const IMAGE_UPLOAD_CONFIG = {
-  timeout: 120_000,
+  timeout: 300_000,
   timeoutErrorMessage: 'انتهت مهلة رفع الصور. تحقق من الصور الحالية قبل إعادة المحاولة.',
 };
 const IMAGE_ACTION_CONFIG = {

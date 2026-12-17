@@ -77,7 +77,7 @@ test('camera capture is translated in both dashboard languages', () => {
 
 test('product image writes have bounded timeouts and never pause indefinitely offline', () => {
   const api = read('src/features/products/api/product-images-api.ts');
-  assert.match(api, /IMAGE_UPLOAD_CONFIG = \{\s+timeout: 120_000/);
+  assert.match(api, /IMAGE_UPLOAD_CONFIG = \{\s+timeout: 300_000/);
   assert.match(api, /IMAGE_ACTION_CONFIG = \{\s+timeout: 30_000/);
   assert.equal((api.match(/formData, IMAGE_UPLOAD_CONFIG\);/g) ?? []).length, 3);
   assert.equal((api.match(/, IMAGE_ACTION_CONFIG\);/g) ?? []).length, 2);
