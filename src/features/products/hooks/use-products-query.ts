@@ -92,6 +92,9 @@ const invalidateProductImages = (queryClient: QueryClient, productId: string): v
 export const useAddProductImagesMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
+    // Interactive image writes must fail visibly when offline, not queue silently.
+    networkMode: 'always',
+    retry: false,
     mutationFn: ({ productId, files }: { productId: string; files: File[] }) => productImagesApi.addImages(productId, files),
     onSuccess: (_, payload) => {
       invalidateProductImages(queryClient, payload.productId);
@@ -103,6 +106,9 @@ export const useAddProductImagesMutation = () => {
 export const useReplaceMainProductImageMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
+    // Interactive image writes must fail visibly when offline, not queue silently.
+    networkMode: 'always',
+    retry: false,
     mutationFn: ({ productId, file }: { productId: string; file: File }) => productImagesApi.replaceMainImage(productId, file),
     onSuccess: (_, payload) => {
       invalidateProductImages(queryClient, payload.productId);
@@ -114,6 +120,9 @@ export const useReplaceMainProductImageMutation = () => {
 export const useDeleteProductImageMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
+    // Interactive image writes must fail visibly when offline, not queue silently.
+    networkMode: 'always',
+    retry: false,
     mutationFn: ({ productId, imageId }: { productId: string; imageId: string }) => productImagesApi.deleteImage(productId, imageId),
     onSuccess: (_, payload) => {
       invalidateProductImages(queryClient, payload.productId);
@@ -125,6 +134,9 @@ export const useDeleteProductImageMutation = () => {
 export const useSetMainProductImageMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
+    // Interactive image writes must fail visibly when offline, not queue silently.
+    networkMode: 'always',
+    retry: false,
     mutationFn: ({ productId, imageId }: { productId: string; imageId: string }) => productImagesApi.setMainImage(productId, imageId),
     onSuccess: (_, payload) => {
       invalidateProductImages(queryClient, payload.productId);

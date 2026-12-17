@@ -74,3 +74,29 @@ test('camera capture is translated in both dashboard languages', () => {
     assert.ok(locale.imageUploader.capture.trim());
   }
 });
+
+test('product image writes have bounded timeouts and never pause indefinitely offline', () => {
+  const api = read('src/features/products/api/product-images-api.ts');
+  assert.match(api, /IMAGE_UPLOAD_CONFIG = \{\s+timeout: 120_000/);
+  assert.match(api, /IMAGE_ACTION_CONFIG = \{\s+timeout: 30_000/);
+  assert.equal((api.match(/formData, IMAGE_UPLOAD_CONFIG\);/g) ?? []).length, 3);
+  assert.equal((api.match(/, IMAGE_ACTION_CONFIG\);/g) ?? []).length, 2);
+  const hooks = read('src/features/products/hooks/use-products-query.ts');
+  for (const name of ['AddProductImages', 'ReplaceMainProductImage', 'DeleteProductImage', 'SetMainProductImage']) {
+    const start = hooks.indexOf(`export const use${name}Mutation`);
+    const section = hooks.slice(start, hooks.indexOf('\n};', start));
+    assert.match(section, /networkMode: 'always'/);
+    assert.match(section, /retry: false/);
+  }
+});
+
+test('image manager explains pending and failed requests and allows selecting the same file again', () => {
+  const manager = read('src/features/products/components/product-images-manager.tsx');
+  assert.match(manager, /role="status"/);
+  assert.match(manager, /role="alert"/);
+  assert.match(manager, /operationError\}/);
+  assert.match(manager, /onError: \(error: unknown\) => setOperationError\(getErrorMessage\(error\)\)/);
+  assert.match(manager, /addInputRef\.current\.value = '';\s+if \(isMutating \|\| selectedFiles\.length === 0\)/);
+  assert.match(manager, /replaceInputRef\.current\.value = '';\s+if \(isMutating \|\| !file/);
+  assert.match(manager, /setOperationError\(undefined\);\s+addImagesMutation\.mutate/);
+});

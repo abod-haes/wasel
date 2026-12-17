@@ -1,4 +1,4 @@
-import { ImagePlus, Star, Trash2, Upload } from 'lucide-react';
+import { ImagePlus, LoaderCircle, Star, Trash2, Upload } from 'lucide-react';
 import { useRef, useState, type DragEvent } from 'react';
 import { toast } from 'sonner';
 
@@ -12,6 +12,7 @@ import {
 } from '@/features/products/hooks/use-products-query';
 import type { Product } from '@/features/products/types/product-types';
 import { cn } from '@/lib/utils';
+import { getErrorMessage } from '@/services/api/api-error';
 import { ProductPreviewImage } from '@/features/products/components/product-preview-image';
 
 interface ProductImagesManagerProps {
@@ -34,31 +35,38 @@ export function ProductImagesManager({ product }: ProductImagesManagerProps): Re
   const addInputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [operationError, setOperationError] = useState<string>();
   const addImagesMutation = useAddProductImagesMutation();
   const replaceMainMutation = useReplaceMainProductImageMutation();
   const deleteImageMutation = useDeleteProductImageMutation();
   const setMainMutation = useSetMainProductImageMutation();
 
+  const isUploading = addImagesMutation.isPending || replaceMainMutation.isPending;
   const isMutating =
-    addImagesMutation.isPending ||
-    replaceMainMutation.isPending ||
+    isUploading ||
     deleteImageMutation.isPending ||
     setMainMutation.isPending;
 
+  const mutationOptions = {
+    onError: (error: unknown) => setOperationError(getErrorMessage(error)),
+  };
+
   const handleAddFiles = (files: FileList | null): void => {
     const selectedFiles = validateImages(Array.from(files ?? []));
-    if (selectedFiles.length === 0) return;
-
-    addImagesMutation.mutate({ productId: product.id, files: selectedFiles });
     if (addInputRef.current) addInputRef.current.value = '';
+    if (isMutating || selectedFiles.length === 0) return;
+
+    setOperationError(undefined);
+    addImagesMutation.mutate({ productId: product.id, files: selectedFiles }, mutationOptions);
   };
 
   const handleReplaceMain = (files: FileList | null): void => {
     const file = files?.[0];
-    if (!file || validateImages([file]).length === 0) return;
-
-    replaceMainMutation.mutate({ productId: product.id, file });
     if (replaceInputRef.current) replaceInputRef.current.value = '';
+    if (isMutating || !file || validateImages([file]).length === 0) return;
+
+    setOperationError(undefined);
+    replaceMainMutation.mutate({ productId: product.id, file }, mutationOptions);
   };
 
   const handleDrop = (event: DragEvent<HTMLDivElement>): void => {
@@ -71,7 +79,8 @@ export function ProductImagesManager({ product }: ProductImagesManagerProps): Re
     const files = validateImages(Array.from(event.dataTransfer.files));
     if (files.length === 0) return;
 
-    addImagesMutation.mutate({ productId: product.id, files });
+    setOperationError(undefined);
+    addImagesMutation.mutate({ productId: product.id, files }, mutationOptions);
   };
 
   const handleDragLeave = (event: DragEvent<HTMLDivElement>): void => {
@@ -89,8 +98,8 @@ export function ProductImagesManager({ product }: ProductImagesManagerProps): Re
             <CardDescription>أضف عدة صور، غيّر الصورة الرئيسية، أو احذف الصور الثانوية.</CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
-            <input ref={addInputRef} type="file" multiple accept={ACCEPTED_IMAGES} className="sr-only" onChange={(event) => handleAddFiles(event.target.files)} />
-            <input ref={replaceInputRef} type="file" accept={ACCEPTED_IMAGES} className="sr-only" onChange={(event) => handleReplaceMain(event.target.files)} />
+            <input ref={addInputRef} type="file" multiple accept={ACCEPTED_IMAGES} className="sr-only" disabled={isMutating} onChange={(event) => handleAddFiles(event.target.files)} />
+            <input ref={replaceInputRef} type="file" accept={ACCEPTED_IMAGES} className="sr-only" disabled={isMutating} onChange={(event) => handleReplaceMain(event.target.files)} />
             <Button type="button" variant="outline" disabled={isMutating} onClick={() => replaceInputRef.current?.click()}>
               <Upload className="h-4 w-4" />
               استبدال الرئيسية
@@ -109,6 +118,18 @@ export function ProductImagesManager({ product }: ProductImagesManagerProps): Re
         </div>
       </CardHeader>
       <CardContent className="space-y-5">
+        {isMutating ? (
+          <div role="status" className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-foreground">
+            <LoaderCircle className="h-5 w-5 shrink-0 animate-spin motion-reduce:animate-none text-primary" aria-hidden="true" />
+            <span>{isUploading ? 'جاري رفع الصور... يرجى الانتظار.' : 'جاري تحديث الصور...'}</span>
+          </div>
+        ) : operationError ? (
+          <div role="alert" className="space-y-1 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            <p className="font-semibold">تعذر إكمال العملية</p>
+            <p className="break-words">{operationError}</p>
+            <p>تحقق من الصور الحالية قبل إعادة المحاولة.</p>
+          </div>
+        ) : null}
         <div
           role="button"
           tabIndex={isMutating ? -1 : 0}
@@ -193,9 +214,10 @@ export function ProductImagesManager({ product }: ProductImagesManagerProps): Re
                       size="sm"
                       className="flex-1"
                       disabled={isMutating}
-                      onClick={() =>
-                        setMainMutation.mutate({ productId: product.id, imageId: image.id })
-                      }
+                      onClick={() => {
+                        setOperationError(undefined);
+                        setMainMutation.mutate({ productId: product.id, imageId: image.id }, mutationOptions);
+                      }}
                     >
                       <Star className="h-4 w-4" />
                       جعلها رئيسية
@@ -209,9 +231,10 @@ export function ProductImagesManager({ product }: ProductImagesManagerProps): Re
                     size="icon"
                     disabled={isMutating}
                     aria-label="حذف الصورة"
-                    onClick={() =>
-                      deleteImageMutation.mutate({ productId: product.id, imageId: image.id })
-                    }
+                    onClick={() => {
+                      setOperationError(undefined);
+                      deleteImageMutation.mutate({ productId: product.id, imageId: image.id }, mutationOptions);
+                    }}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
