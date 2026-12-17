@@ -513,6 +513,7 @@ export function ProductVariantsManager({
               <div className="space-y-1 text-sm">
                 <span className="font-medium text-foreground">رفع صورة النكهة</span>
                 <ImageUploader
+                  enableCamera
                   id="product-variant-image"
                   value={formValues.imageFile}
                   currentImagePath={formValues.imagePath || undefined}

@@ -482,6 +482,7 @@ export function ProductFormDialog({
 
               <FormField labelKey="products.form.imagePath" htmlFor="product-image" error={errors.imageFile}>
                 <ImageUploader
+                  enableCamera
                   id="product-image"
                   value={formValues.imageFile}
                   currentImagePath={mode === 'edit' ? defaultProduct?.images[0]?.imagePath : undefined}
@@ -597,6 +598,7 @@ export function ProductFormDialog({
                         <div className="space-y-1 text-sm">
                           <span className="font-medium text-foreground">رفع صورة النكهة</span>
                           <ImageUploader
+                            enableCamera
                             id={`product-variant-image-${variant.localId}`}
                             value={variant.imageFile}
                             currentImagePath={variant.imagePath || undefined}

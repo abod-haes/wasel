@@ -29,6 +29,7 @@
   },
   "imageUploader": {
     "choose": "Choose image",
+    "capture": "Take a photo",
     "change": "Change image",
     "selected": "Selected image",
     "current": "Current image",

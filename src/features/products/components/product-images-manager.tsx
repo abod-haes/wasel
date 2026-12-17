@@ -3,6 +3,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { toast } from 'sonner';
 
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui';
+import { CameraImageButton } from '@/components/shared/CameraImageButton';
 import {
   useAddProductImagesMutation,
   useDeleteProductImageMutation,
@@ -94,10 +95,16 @@ export function ProductImagesManager({ product }: ProductImagesManagerProps): Re
               <Upload className="h-4 w-4" />
               استبدال الرئيسية
             </Button>
+            <CameraImageButton disabled={isMutating} onSelect={handleReplaceMain}>
+              تصوير الرئيسية
+            </CameraImageButton>
             <Button type="button" disabled={isMutating} onClick={() => addInputRef.current?.click()}>
               <ImagePlus className="h-4 w-4" />
               إضافة صور
             </Button>
+            <CameraImageButton disabled={isMutating} onSelect={handleAddFiles}>
+              تصوير وإضافة صورة
+            </CameraImageButton>
           </div>
         </div>
       </CardHeader>

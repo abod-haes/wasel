@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent 
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui';
+import { CameraImageButton } from './CameraImageButton';
 import { cn, resolveMediaPath } from '@/lib/utils';
 
 interface ImageUploaderProps {
@@ -11,6 +12,7 @@ interface ImageUploaderProps {
   currentImagePath?: string;
   disabled?: boolean;
   accept?: string;
+  enableCamera?: boolean;
   onChange: (file: File | undefined) => void;
 }
 
@@ -29,6 +31,7 @@ export function ImageUploader({
   currentImagePath,
   disabled = false,
   accept = 'image/*',
+  enableCamera = false,
   onChange,
 }: ImageUploaderProps): React.JSX.Element {
   const { t } = useTranslation();
@@ -193,6 +196,12 @@ export function ImageUploader({
           <Upload className="h-4 w-4" />
           {imageUrl ? t('imageUploader.change') : t('imageUploader.choose')}
         </Button>
+
+        {enableCamera ? (
+          <CameraImageButton disabled={disabled} size="sm" onSelect={setSelectedFile}>
+            {t('imageUploader.capture')}
+          </CameraImageButton>
+        ) : null}
 
         {value ? (
           <Button

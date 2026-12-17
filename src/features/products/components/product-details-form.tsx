@@ -572,6 +572,7 @@ export function ProductDetailsForm({
           {mode === 'create' ? (
             <FormField labelKey="products.form.imagePath" htmlFor="product-image" error={errors.imageFile}>
               <ImageUploader
+                enableCamera
                 id="product-image"
                 value={values.imageFile}
                 disabled={isSubmitting}

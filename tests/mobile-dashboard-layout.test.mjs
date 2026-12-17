@@ -35,3 +35,42 @@ test('opening selects on phones does not autofocus the search and launch keyboar
   assert.match(select, /text-base sm:text-sm/);
   assert.match(select, /max-h-\[70dvh\]/);
 });
+
+test('product camera capture uses a separate rear-camera input with a safe reset', () => {
+  const camera = read('src/components/shared/CameraImageButton.tsx');
+  assert.match(camera, /type="file"\s+accept="image\/\*"\s+capture="environment"/);
+  assert.match(camera, /if \(!disabled && input\.files\?\.length\)/);
+  assert.match(camera, /onSelect\(input\.files\);/);
+  assert.match(camera, /input\.value = '';/);
+  assert.match(camera, /if \(!disabled\) inputRef\.current\?\.click\(\)/);
+  assert.match(camera, /type="button"/);
+});
+
+test('product creation and variant forms offer camera without changing the gallery input', () => {
+  const uploader = read('src/components/shared/ImageUploader.tsx');
+  assert.match(uploader, /enableCamera = false/);
+  assert.match(uploader, /<CameraImageButton disabled=\{disabled\} size="sm" onSelect=\{setSelectedFile\}>/);
+  assert.match(uploader, /ref=\{inputRef\}\s+id=\{inputId\}\s+type="file"\s+accept=\{accept\}/);
+  for (const name of ['product-details-form', 'product-form-dialog', 'product-variants-manager']) {
+    const form = read(`src/features/products/components/${name}.tsx`);
+    const uploaders = form.match(/<ImageUploader\b[\s\S]*?\/>/g) ?? [];
+    assert.ok(uploaders.length > 0);
+    assert.ok(uploaders.every((instance) => /\benableCamera\b/.test(instance)));
+  }
+});
+
+test('existing product camera selections reuse add and replace upload handlers', () => {
+  const manager = read('src/features/products/components/product-images-manager.tsx');
+  assert.match(manager, /<CameraImageButton disabled=\{isMutating\} onSelect=\{handleAddFiles\}>/);
+  assert.match(manager, /<CameraImageButton disabled=\{isMutating\} onSelect=\{handleReplaceMain\}>/);
+  assert.match(manager, /validateImages\(Array\.from\(files \?\? \[\]\)\)/);
+  assert.match(manager, /validateImages\(\[file\]\)/);
+  assert.match(manager, /ref=\{addInputRef\} type="file" multiple/);
+});
+
+test('camera capture is translated in both dashboard languages', () => {
+  for (const language of ['ar', 'en']) {
+    const locale = JSON.parse(read(`src/i18n/locales/${language}/common.json`));
+    assert.ok(locale.imageUploader.capture.trim());
+  }
+});
