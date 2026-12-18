@@ -148,6 +148,8 @@ export const useSetMainProductImageMutation = () => {
 export const useCreateProductVariantMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always',
+    retry: false,
     mutationFn: (payload: ProductVariantMutationPayload) => productVariantsApi.createProductVariant(payload),
     onSuccess: (_, payload) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.variants(payload.productId) });
@@ -161,6 +163,8 @@ export const useCreateProductVariantMutation = () => {
 export const useUpdateProductVariantMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always',
+    retry: false,
     mutationFn: (payload: ProductVariantMutationPayload) => productVariantsApi.updateProductVariant(payload),
     onSuccess: (_, payload) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.variants(payload.productId) });

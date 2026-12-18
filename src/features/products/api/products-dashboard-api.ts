@@ -1,4 +1,5 @@
 import { env } from '@/env';
+import { IMAGE_UPLOAD_CONFIG } from '@/features/products/api/image-upload-config';
 import { productDetailApi as legacyProductDetailApi } from '@/features/products/api/product-detail-api';
 import { productsApi as legacyProductsApi } from '@/features/products/api/products-api';
 import { dashboardCreateProductSchema, dashboardUpdateProductSchema } from '@/features/products/schemas/product-form-schema';
@@ -175,7 +176,7 @@ export const productsDashboardApi = {
     if (env.enableMockApi) throw new Error('اختبر عقد النكهات الجديد على API حقيقي؛ وضع المحاكاة القديم لا يدعم التسعير الجديد.');
     const formData = new FormData();
     appendCreateFields(formData, parsed);
-    await apiClient.post('/api/Products', formData);
+    await apiClient.post('/api/Products', formData, IMAGE_UPLOAD_CONFIG);
   },
 
   async updateProduct(payload: DashboardProductUpdate): Promise<void> {
@@ -206,7 +207,7 @@ export const productsDashboardApi = {
       if (parsed.clearVariants) formData.append('ClearVariants', 'true');
       if (parsed.imageFile) formData.append('Image', parsed.imageFile);
       appendVariantsToFormData(formData, parsed.variants, parsed.pricing);
-      await apiClient.put(`/api/Products/${parsed.id}/with-image`, formData);
+      await apiClient.put(`/api/Products/${parsed.id}/with-image`, formData, IMAGE_UPLOAD_CONFIG);
       return;
     }
 

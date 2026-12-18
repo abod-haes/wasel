@@ -1,4 +1,5 @@
 import { env } from '@/env';
+import { IMAGE_UPLOAD_CONFIG } from '@/features/products/api/image-upload-config';
 import type { ProductCurrency, ProductPriceInfo, ProductVariant, ProductVariantInput, ProductWeightUnit } from '@/features/products/types/product-types';
 import { apiClient } from '@/services/api/client';
 import { delay } from '@/services/mock/mock-utils';
@@ -176,7 +177,8 @@ export const productVariantsApi = {
 
     const { data } = await apiClient.post<ProductVariantApiResponse>(
       `/api/Products/${payload.productId}/variants`,
-      buildVariantFormData(payload)
+      buildVariantFormData(payload),
+      IMAGE_UPLOAD_CONFIG
     );
 
     return mapProductVariantResponse(data);
@@ -229,7 +231,8 @@ export const productVariantsApi = {
 
     const { data } = await apiClient.put<ProductVariantApiResponse>(
       `/api/Products/${payload.productId}/variants/${payload.variantId}`,
-      buildVariantFormData(payload)
+      buildVariantFormData(payload),
+      IMAGE_UPLOAD_CONFIG
     );
 
     return mapProductVariantResponse(data);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { LoaderCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 
 import { ConfirmDialog, ImageUploader } from '@/components/shared';
 import {
@@ -246,6 +246,7 @@ export function ProductVariantsManager({
 
   const submitVariant = (event: React.FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
+    if (isSaving) return;
 
     const normalizedName = formValues.name.trim();
 
@@ -426,7 +427,7 @@ export function ProductVariantsManager({
         )}
       </CardContent>
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <Dialog open={isDialogOpen} onOpenChange={(open) => { if (!isSaving) setIsDialogOpen(open); }}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>{isEditing ? 'تعديل نكهة' : 'إضافة نكهة جديدة'}</DialogTitle>
@@ -528,7 +529,9 @@ export function ProductVariantsManager({
                 إلغاء
               </Button>
               <Button type="submit" disabled={isSaving}>
-                {isEditing ? 'حفظ تعديل النكهة' : 'حفظ النكهة'}
+                {isSaving ? (
+                  <><LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> {formValues.imageFile ? 'جاري رفع صورة النكهة...' : 'جاري حفظ النكهة...'}</>
+                ) : isEditing ? 'حفظ تعديل النكهة' : 'حفظ النكهة'}
               </Button>
             </DialogFooter>
           </form>

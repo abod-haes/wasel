@@ -1,13 +1,8 @@
 import { env } from '@/env';
+import { IMAGE_UPLOAD_CONFIG } from '@/features/products/api/image-upload-config';
 import { apiClient } from '@/services/api/client';
 import { delay } from '@/services/mock/mock-utils';
 
-// Bound the entire request, including the server response, so pending image
-// mutations cannot leave the controls locked indefinitely.
-const IMAGE_UPLOAD_CONFIG = {
-  timeout: 300_000,
-  timeoutErrorMessage: 'انتهت مهلة رفع الصور. تحقق من الصور الحالية قبل إعادة المحاولة.',
-};
 const IMAGE_ACTION_CONFIG = {
   timeout: 30_000,
   timeoutErrorMessage: 'انتهت مهلة تعديل الصورة. تحقق من الصور الحالية قبل إعادة المحاولة.',

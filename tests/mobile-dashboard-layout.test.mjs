@@ -77,7 +77,7 @@ test('camera capture is translated in both dashboard languages', () => {
 
 test('product image writes have bounded timeouts and never pause indefinitely offline', () => {
   const api = read('src/features/products/api/product-images-api.ts');
-  assert.match(api, /IMAGE_UPLOAD_CONFIG = \{\s+timeout: 300_000/);
+  assert.match(read('src/features/products/api/image-upload-config.ts'), /IMAGE_UPLOAD_CONFIG = \{\s+timeout: 300_000/);
   assert.match(api, /IMAGE_ACTION_CONFIG = \{\s+timeout: 30_000/);
   assert.equal((api.match(/formData, IMAGE_UPLOAD_CONFIG\);/g) ?? []).length, 3);
   assert.equal((api.match(/, IMAGE_ACTION_CONFIG\);/g) ?? []).length, 2);
@@ -99,4 +99,22 @@ test('image manager explains pending and failed requests and allows selecting th
   assert.match(manager, /addInputRef\.current\.value = '';\s+if \(isMutating \|\| selectedFiles\.length === 0\)/);
   assert.match(manager, /replaceInputRef\.current\.value = '';\s+if \(isMutating \|\| !file/);
   assert.match(manager, /setOperationError\(undefined\);\s+addImagesMutation\.mutate/);
+});
+
+test('variant and bundle image uploads use the same five-minute timeout', () => {
+  const variants = read('src/features/products/api/product-variants-api.ts');
+  assert.equal((variants.match(/buildVariantFormData\(payload\),\s+IMAGE_UPLOAD_CONFIG/g) ?? []).length, 2);
+  const dashboard = read('src/features/products/api/products-dashboard-api.ts');
+  assert.match(dashboard, /apiClient\.post\('\/api\/Products', formData, IMAGE_UPLOAD_CONFIG\)/);
+  assert.match(dashboard, /\/with-image`, formData, IMAGE_UPLOAD_CONFIG\)/);
+  const hooks = read('src/features/products/hooks/use-products-query.ts');
+  for (const name of ['CreateProductVariant', 'UpdateProductVariant']) {
+    const start = hooks.indexOf(`export const use${name}Mutation`);
+    const section = hooks.slice(start, hooks.indexOf('\n};', start));
+    assert.match(section, /networkMode: 'always'/);
+    assert.match(section, /retry: false/);
+  }
+  const manager = read('src/features/products/components/product-variants-manager.tsx');
+  assert.match(manager, /جاري رفع صورة النكهة/);
+  assert.match(manager, /if \(isSaving\) return;/);
 });
