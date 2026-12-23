@@ -116,7 +116,10 @@ export default function ProductsPage(): React.JSX.Element {
   };
 
   return (
-    <PageContainer fixedTableLayout>
+    <PageContainer
+      fixedTableLayout
+      className="lg:overflow-x-hidden lg:overflow-y-auto lg:[&>.dashboard-data-table]:min-h-[20rem]"
+    >
       <SectionHeader
         titleKey="products.title"
         descriptionKey="products.description"
